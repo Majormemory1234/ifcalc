@@ -1,0 +1,11 @@
+{
+  "name": "ifcalc",
+  "version": "1.0.0",
+  "description": "Modern static rebuild of the original IFCalc Flash calculator.",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node tests/calculations.test.js"
+  },
+  "private": false,
+  "license": "MIT"
+}

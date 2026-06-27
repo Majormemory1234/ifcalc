@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IF Calculator — Modern Rebuild</title>
+  <meta name="description" content="Modern static rebuild of the original IFCalc Flash intermittent fasting calculator.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="aurora"></div>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Flash-free Flex 4 rebuild</p>
+      <h1>Intermittent Fasting Calculator</h1>
+      <p class="lede">A modern GitHub Pages version of the original IFCalc SWF: BMR, TDEE, calorie cycling, macros, and goal projection.</p>
+    </div>
+    <aside class="hero-stats" aria-label="Live summary">
+      <div><span id="topBmr">---</span><small>BMR</small></div>
+      <div><span id="topTdee">---</span><small>TDEE</small></div>
+      <div><span id="topCycle">---</span><small>Cycle delta</small></div>
+      <div><span id="topChange">---</span><small>Weight change</small></div>
+    </aside>
+  </header>
+
+  <main class="app-shell">
+    <nav class="tabs" aria-label="Calculator steps">
+      <button type="button" data-tab="disclaimer" class="active">Disclaimer</button>
+      <button type="button" data-tab="basic" class="requires-agree" disabled>Basic Info</button>
+      <button type="button" data-tab="macros" class="requires-agree" disabled>Macro Calculator</button>
+      <button type="button" data-tab="goals" class="requires-agree" disabled>Goals</button>
+    </nav>
+
+    <div class="stepbar">
+      <button id="prevStep" type="button">Prev Step</button>
+      <strong id="stepName">1. Disclaimer</strong>
+      <button id="nextStep" type="button">Next Step</button>
+    </div>
+
+    <section id="tab-disclaimer" class="tab-panel">
+      <div class="card legal-card">
+        <h2>IF Calculator Terms and Conditions of Use</h2>
+        <p><strong>Please read before using this program.</strong> This calculator is informational only and does not provide medical advice. It is not intended to diagnose, treat, cure, or prevent disease. Always consult a physician before starting an exercise program, changing dietary habits, or taking supplements.</p>
+        <p>The calculations are estimates based on formulas recovered from the original Flash app. They can be wrong for individuals, athletes, children, pregnant people, people with medical conditions, or anyone outside the assumptions of the formulas.</p>
+        <p>By using the calculator you accept that you are responsible for your own decisions and that the program and its rebuild maintainers are not liable for injury, health problems, or financial/other losses.</p>
+        <label class="check-row"><input id="agreeDisclaimer" type="checkbox"> I agree to the terms and conditions described in this disclaimer</label>
+        <button id="startButton" class="primary" type="button" disabled>Start calculator</button>
+      </div>
+      <div class="note-grid">
+        <article class="mini-note"><h3>Original behavior</h3><p>The SWF gated later tabs until the disclaimer was accepted. This rebuild keeps that flow.</p></article>
+        <article class="mini-note"><h3>Modernized</h3><p>No Flash plugin, no server, no tracking, and no external JavaScript dependency.</p></article>
+        <article class="mini-note"><h3>Provenance</h3><p>Formulas were recovered from ActionScript bytecode and documented in the repo.</p></article>
+      </div>
+    </section>
+
+    <section id="tab-basic" class="tab-panel" hidden>
+      <div class="layout-two">
+        <form class="card form-card" autocomplete="off">
+          <h2>Your Information</h2>
+          <div class="radio-pills">
+            <label><input type="radio" name="unit" value="imperial" checked> Imperial (ft/in/lbs)</label>
+            <label><input type="radio" name="unit" value="metric"> Metric (cm/kg)</label>
+          </div>
+          <div class="form-grid">
+            <label><span id="heightLabel">Height (ft)</span><input id="height" inputmode="decimal" placeholder="5"></label>
+            <label id="heightInGroup"><span>Inches</span><input id="heightIn" inputmode="decimal" placeholder="10"></label>
+            <label><span>Weight <small id="weightUnit">lbs</small></span><input id="weight" inputmode="decimal" placeholder="195"></label>
+            <label><span>Age</span><input id="age" inputmode="numeric" placeholder="30"></label>
+            <label data-tip="activity"><span>Activity</span><select id="activityName"></select></label>
+            <fieldset class="inline-fieldset"><legend data-tip="activity">Gender</legend><label><input type="radio" name="gender" value="male" checked> Male</label><label><input type="radio" name="gender" value="female"> Female</label></fieldset>
+            <label data-tip="bodyfat"><span>Bodyfat % <small>optional</small></span><input id="bodyfat" inputmode="decimal" placeholder="15"></label>
+            <label data-tip="calcBodyfat"><span>Waist <small id="waistUnit">in</small></span><input id="waist" inputmode="decimal" placeholder="34"></label>
+          </div>
+          <label class="check-row" data-tip="calcBodyfat"><input id="autoBodyfat" type="checkbox"> Calculate bodyfat from waist/weight</label>
+
+          <hr>
+          <h3 data-tip="bmr">Basal Metabolic Rate (BMR)</h3>
+          <div class="mode-grid">
+            <label><input type="radio" name="bmrMode" value="msj" checked> Mifflin-St Jeor formula</label>
+            <label><input type="radio" name="bmrMode" value="hb"> Harris-Benedict formula</label>
+            <label><input type="radio" name="bmrMode" value="km" data-needs-bf> Katch-McArdle formula</label>
+            <label><input type="radio" name="bmrMode" value="average" data-needs-bf> Average</label>
+            <label><input type="radio" name="bmrMode" value="mul"> Simple Multiplier</label>
+            <label><input type="radio" name="bmrMode" value="custom"> Custom</label>
+          </div>
+          <div class="form-grid slim">
+            <label id="simpleBmrGroup" hidden><span>Simple BMR multiplier</span><input id="simpleBmrMultiplier" inputmode="decimal" value="10"></label>
+            <label id="customBmrGroup" hidden><span>Custom BMR</span><input id="customBmr" inputmode="decimal" placeholder="1800"></label>
+          </div>
+
+          <h3 data-tip="tdee">Total Daily Energy Expenditure (TDEE)</h3>
+          <div class="mode-grid">
+            <label><input type="radio" name="tdeeMode" value="calculated" checked> Calculated</label>
+            <label><input type="radio" name="tdeeMode" value="mul"> Simple Multiplier</label>
+            <label><input type="radio" name="tdeeMode" value="custom"> Custom</label>
+          </div>
+          <div class="form-grid slim">
+            <label id="simpleTdeeGroup" hidden><span>Simple TDEE multiplier</span><input id="simpleTdeeMultiplier" inputmode="decimal" value="15"></label>
+            <label id="customTdeeGroup" hidden><span>Custom TDEE</span><input id="customTdee" inputmode="decimal" placeholder="2800"></label>
+          </div>
+        </form>
+
+        <aside class="card sticky-help">
+          <h2>Definitions</h2>
+          <div id="tipBox" class="tip-box"></div>
+          <p class="small-muted">Height input is currently in <span id="heightUnitHint">feet + inches</span>. The original SWF used 2.2 for kg/lb conversion; this rebuild does too.</p>
+        </aside>
+      </div>
+
+      <div class="results-grid">
+        <article id="bmrCard" class="result-card"><span class="label">BMR</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="tdeeCard" class="result-card"><span class="label">TDEE</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="bmiCard" class="result-card"><span class="label">BMI</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="twinCard" class="result-card"><span class="label">Perfect BMI 22 twin</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="lbmCard" class="result-card"><span class="label">Lean Body Mass</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="fatCard" class="result-card"><span class="label">Fat Body Mass</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="waistCard" class="result-card"><span class="label">Waist-to-Height Ratio</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="maxFatCard" class="result-card"><span class="label">Max Fat Metabolism</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+        <article id="minCalsCard" class="result-card" data-tip="mincals"><span class="label">Minimum Recommended Daily Calories</span><strong class="value">---</strong><small class="unit"></small><p class="sub"></p></article>
+      </div>
+    </section>
+
+    <section id="tab-macros" class="tab-panel" hidden>
+      <div class="layout-two wide-left">
+        <div class="card">
+          <h2 data-tip="split">Presets</h2>
+          <div class="form-grid slim">
+            <label><span>Rest / Workout Split</span><select id="daySplitPreset"></select></label>
+            <button id="applyDaySplit" class="ghost" type="button">Apply split</button>
+            <label><span>Protein</span><select id="proteinPreset"><option>1g / lb. Bodyweight</option><option>1.5g / lb. LBM</option><option>3g / kg. Bodyweight</option><option>Custom</option></select></label>
+            <label><span>Carbs / Fat Split</span><select id="macroSplitPreset"></select></label>
+            <button id="applyMacroSplit" class="ghost" type="button">Apply macro split</button>
+          </div>
+          <div id="customProteinControls" class="form-grid slim" hidden>
+            <label><span>Custom rest protein (g)</span><input id="customProteinRest" inputmode="decimal" placeholder="160"></label>
+            <label><span>Custom workout protein (g)</span><input id="customProteinWorkout" inputmode="decimal" placeholder="180"></label>
+          </div>
+          <div class="form-grid slim schedule-controls">
+            <label><span>Days per Cycle</span><input id="daysPerCycle" type="number" min="1" max="30" step="1" value="7"></label>
+            <label><span>Workouts per Cycle</span><input id="workoutsPerCycle" type="number" min="0" max="7" step="1" value="3"></label>
+          </div>
+        </div>
+
+        <div class="card summary-card">
+          <h2>Summary</h2>
+          <dl class="summary-list">
+            <div><dt>Cycle TDEE</dt><dd id="cycleTdee">---</dd></div>
+            <div><dt>Cycle Calories</dt><dd id="cycleCalories">---</dd></div>
+            <div><dt>Over / Under</dt><dd id="cycleDelta">---</dd></div>
+            <div><dt>Change</dt><dd id="cycleChange">---</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="macro-days">
+        <article class="card day-card">
+          <h2>Rest Day</h2>
+          <div class="calorie-head"><strong id="restCalories">---</strong><span>calories</span></div>
+          <label class="range-row"><span>% TDEE <b id="restTdeePctOut">-20%</b></span><input id="restTdeePct" type="range" min="-60" max="60" step="1" value="-20"></label>
+          <label class="range-row"><span>Carbs / Fat <b id="restCarbSplitOut">50/50</b></span><input id="restCarbSplit" type="range" min="0" max="100" step="1" value="50"></label>
+          <div id="restBars" class="bars"></div>
+          <table class="macro-table"><thead><tr><th>Macro</th><th>Grams</th><th>Cals</th><th>%</th></tr></thead><tbody id="restMacroBody"></tbody></table>
+        </article>
+        <article class="card day-card">
+          <h2>Workout Day</h2>
+          <div class="calorie-head"><strong id="workoutCalories">---</strong><span>calories</span></div>
+          <label class="range-row"><span>% TDEE <b id="workoutTdeePctOut">+20%</b></span><input id="workoutTdeePct" type="range" min="-60" max="80" step="1" value="20"></label>
+          <label class="range-row"><span>Carbs / Fat <b id="workoutCarbSplitOut">50/50</b></span><input id="workoutCarbSplit" type="range" min="0" max="100" step="1" value="50"></label>
+          <div id="workoutBars" class="bars"></div>
+          <table class="macro-table"><thead><tr><th>Macro</th><th>Grams</th><th>Cals</th><th>%</th></tr></thead><tbody id="workoutMacroBody"></tbody></table>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-goals" class="tab-panel" hidden>
+      <div class="layout-two wide-left">
+        <form class="card form-card">
+          <h2 data-tip="goals">Goal</h2>
+          <div class="form-grid slim">
+            <label><span>Gain / Lose amount</span><input id="goalAmount" type="number" min="0" step="0.1" value="10"></label>
+            <label><span>Start Date</span><input id="goalStartDate" type="date"></label>
+            <label><span>Recalculate every</span><input id="recalcEvery" type="number" min="0" step="0.1" value="1"></label>
+            <label><span>Weight change is % fat</span><input id="recalcFatLossPct" type="number" min="0" max="100" step="1" value="90"></label>
+          </div>
+          <label class="check-row"><input id="maintainChangeRate" type="checkbox"> Maintain change rate after recalculating TDEE</label>
+        </form>
+        <aside class="card summary-card">
+          <h2>Projected Finish</h2>
+          <dl class="summary-list">
+            <div><dt>Mode</dt><dd id="goalDirection">---</dd></div>
+            <div><dt>Cycles to Complete</dt><dd id="goalCycles">---</dd></div>
+            <div><dt>Days</dt><dd id="goalDays">---</dd></div>
+            <div><dt>Finish Date</dt><dd id="goalFinish">---</dd></div>
+            <div><dt>Total Change</dt><dd id="goalTotal">---</dd></div>
+          </dl>
+        </aside>
+      </div>
+      <div class="card chart-card">
+        <div class="card-title-row"><h2>Graph</h2><div><button id="exportXml" type="button" class="ghost">XML</button><button id="exportCsv" type="button" class="ghost">CSV</button><button id="clearExport" type="button" class="ghost">Clear</button></div></div>
+        <svg id="goalChart" class="goal-chart" role="img" aria-label="Goal projection chart"></svg>
+        <textarea id="exportBox" class="export-box" hidden spellcheck="false"></textarea>
+      </div>
+      <div class="card table-card">
+        <h2>Schedule</h2>
+        <div class="table-scroll">
+          <table class="goal-table"><thead><tr><th>Cycle</th><th>Date</th><th>Days</th><th>Weight</th><th>LBM</th><th>Fat</th><th>BF %</th><th>Change</th><th>Total</th><th>TDEE</th></tr></thead><tbody id="goalRows"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Modern static rebuild. Original Flash metadata: Flex 4 application, Oct 21 2011. This version is informational only.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
