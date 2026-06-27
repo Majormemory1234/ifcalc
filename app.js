@@ -459,6 +459,7 @@
     num,
     round,
     fmt,
+    clamp,
     pounds,
     kg,
     inches,
@@ -481,6 +482,7 @@
 (function attachApp() {
   if (typeof document === 'undefined' || !window.IFCalcCore) return;
   const core = window.IFCalcCore;
+  const clamp = core.clamp;
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, parent = document) => Array.from(parent.querySelectorAll(sel));
   let state = Object.assign({}, core.DEFAULT_STATE);
