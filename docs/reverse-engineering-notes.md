@@ -33,9 +33,16 @@ The bytecode formulas are:
 - Katch-McArdle: `370 + 21.6 * lean_body_mass_kg`
 - Average: `(MSJ + HB + KM) / 3`
 - Simple multiplier: `multiplier * bodyweight_pounds`
-- Custom: user-entered BMR
+- Revised Harris-Benedict (Roza/Shizgal):
+  - Male: `88.362 + 13.397 * kg + 4.799 * cm - 5.677 * age`
+  - Female: `447.593 + 9.247 * kg + 3.098 * cm - 4.330 * age`
+- Henry/Oxford 2005 adult weight-only equations:
+  - Male 18–29: `15.057 * kg + 692.2`; male 30–59: `11.472 * kg + 873.1`; male 60+: `11.711 * kg + 587.7`
+  - Female 18–29: `14.818 * kg + 486.6`; female 30–59: `8.126 * kg + 845.6`; female 60+: `9.082 * kg + 658.5`
+- Cunningham when LBM is known: `500 + 22 * lean_body_mass_kg`
+- Custom measured/research adjustment: final BMR can be shifted by a user-entered positive/negative kcal/day value. Default is `0`.
 
-Note: some original tooltip prose rounds these constants differently; this rebuild follows the bytecode.
+Race/ethnicity note: the UI deliberately does not apply a hidden race/ethnicity correction. Search and source checks found that Mifflin-St Jeor remains a commonly supported general equation (for example, PubMed PMID 15883556 and 23631843), while a 2019 cohort study (`Do we need race-specific resting metabolic rate prediction equations?`, PMC6662665) reported common equations overestimated measured RMR in one African-American cohort and found AA race associated with roughly `-144 kcal/day` after adjustment. That study does not establish a universal individual correction, so the app exposes a transparent manual kcal adjustment field instead.
 
 ### TDEE
 
@@ -92,6 +99,8 @@ Cycle summary:
   - `1.5g / lb. LBM` => `lbm_pounds * 1.5`; if bodyfat is unavailable, the SWF falls back to the bodyweight preset
   - `3g / kg. Bodyweight` => `kg * 3`
   - `Custom` => user-entered rest/workout values
+- Custom macro-gram mode: user-entered protein/carbs/fat grams for rest and workout days. The app calculates each macro's calories and percent of the selected day calorie target.
+- Custom calorie-target mode: user-entered rest/workout calorie goals override `% TDEE` targets and feed the same cycle/goal projection logic.
 - Carbs/fat split presets:
   - `50/50 - 50/50`
   - `50/50 - 75/25`

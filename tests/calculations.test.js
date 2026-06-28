@@ -36,12 +36,18 @@ near(IF.kg({ unit: 'imperial', weight: 220 }), 100);
 near(IF.cm({ unit: 'imperial', height: 5, heightIn: 10 }), 177.8);
 near(IF.inches({ unit: 'metric', height: 177.8 }), 70);
 
-// BMR formulas recovered from bytecode.
+// BMR formulas recovered from bytecode and added reference equations.
 near(IF.bmrMSJ(base), 1854.13, 0.1);
 near(IF.bmrHB(base), 1965.85, 0.1);
+near(IF.bmrHBRevised(base), 1958.78, 0.1);
+near(IF.bmrHenry(base), 1889.94, 0.1);
 const basics = IF.calculateBasics(base);
+near(IF.bmrCunninghamFromLbm(base, basics.lbm), 2157.5, 0.1);
 near(basics.bmr, 1854.13, 0.1);
 near(basics.tdee, 2224.95, 0.1);
+const adjustedBasics = IF.calculateBasics(Object.assign({}, base, { bmrAdjustmentKcal: -144 }));
+near(adjustedBasics.bmr, 1710.13, 0.1);
+near(adjustedBasics.tdee, 2052.15, 0.1);
 near(basics.bmi, 27.98, 0.05);
 near(basics.lbm, 165.75, 0.01);
 near(basics.fat, 29.25, 0.01);
@@ -64,6 +70,28 @@ near(macros.cycleTEE, 15574.69, 0.1);
 near(macros.cycleCalories, 15129.65, 0.1);
 near(macros.cycleCalorieDelta, -445.0, 0.2);
 near(macros.cycleChange, -0.13, 0.01);
+
+// Custom calorie targets and full custom macro grams.
+const customMacros = IF.calculateMacros(Object.assign({}, base, {
+  calorieMode: 'custom',
+  customRestCalories: 1800,
+  customWorkoutCalories: 2400,
+  macroEntryMode: 'grams',
+  customProteinRest: 180,
+  customRestCarbs: 100,
+  customRestFat: 60,
+  customProteinWorkout: 190,
+  customWorkoutCarbs: 250,
+  customWorkoutFat: 70
+}), basics);
+near(customMacros.restCalories, 1800, 0.01);
+near(customMacros.workoutCalories, 2400, 0.01);
+near(customMacros.rest[0].grams, 180, 0.01);
+near(customMacros.rest[1].cals, 400, 0.01);
+near(customMacros.rest[2].cals, 540, 0.01);
+near(customMacros.workout[1].grams, 250, 0.01);
+near(customMacros.cycleCalories, 14400, 0.01);
+near(customMacros.cycleCalorieDelta, -1174.67, 0.1);
 
 // Presets.
 let split = IF.setDaySplit(base, 'Weight Loss #2 (-40/+20)');

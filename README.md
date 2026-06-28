@@ -8,9 +8,11 @@ The original SWF was a Flex 4 / ActionScript 3 application. This repository rebu
 
 - Basic body metrics: imperial/metric conversion, BMR, TDEE, BMI, waist-to-height ratio, fat/LBM estimates.
 - BMR formulas matching the SWF bytecode: Mifflin-St Jeor, Harris-Benedict, Katch-McArdle, average, simple multiplier, custom BMR.
+- Added reference formulas: revised Harris-Benedict, Henry/Oxford 2005, Cunningham, plus an explicit measured/research kcal adjustment field instead of a hidden race/ethnicity correction.
 - TDEE calculation modes: activity multiplier, simple multiplier, custom TDEE.
-- Rest/workout calorie cycling presets from the original app.
-- Protein presets and rest/workout macro splits with live gram/calorie/% calculations.
+- Rest/workout calorie cycling presets from the original app, plus direct custom rest/workout calorie targets.
+- Protein presets, rest/workout macro splits, and full custom protein/carbs/fat gram targets.
+- Multiple readable layouts/themes: Classic Cream, Classic White, Dark Classic, Dark Blue, Compact, Comfortable, and Wide.
 - Goal projection table with XML and CSV export text.
 - Modern responsive UI, no Flash, no build step, no external CDN dependency.
 

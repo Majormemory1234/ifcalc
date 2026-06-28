@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IF Calculator — Modern Rebuild</title>
   <meta name="description" content="Modern static rebuild of the original IFCalc Flash intermittent fasting calculator.">
-  <link rel="stylesheet" href="styles.css?v=20260627-3">
+  <link rel="stylesheet" href="styles.css?v=20260627-4">
 </head>
 <body>
   <div class="aurora"></div>
@@ -21,6 +21,10 @@
       <div><span id="topCycle">---</span><small>Cycle delta</small></div>
       <div><span id="topChange">---</span><small>Weight change</small></div>
     </aside>
+    <div class="utility-panel" aria-label="Display options" data-tip="themes">
+      <label><span>Theme</span><select id="themeSelect"><option value="classic-cream">Classic Cream</option><option value="classic-white">Classic White</option><option value="dark-classic">Dark Classic</option><option value="dark-blue">Dark Blue</option></select></label>
+      <label><span>Layout</span><select id="layoutSelect"><option value="comfortable">Comfortable</option><option value="compact">Compact</option><option value="wide">Wide</option></select></label>
+    </div>
   </header>
 
   <main class="app-shell">
@@ -78,15 +82,20 @@
           <div class="mode-grid">
             <label><input type="radio" name="bmrMode" value="msj" checked> Mifflin-St Jeor formula</label>
             <label><input type="radio" name="bmrMode" value="hb"> Harris-Benedict formula</label>
+            <label><input type="radio" name="bmrMode" value="hb_revised"> Revised Harris-Benedict</label>
+            <label><input type="radio" name="bmrMode" value="henry"> Henry/Oxford 2005</label>
             <label><input type="radio" name="bmrMode" value="km" data-needs-bf> Katch-McArdle formula</label>
-            <label><input type="radio" name="bmrMode" value="average" data-needs-bf> Average</label>
+            <label><input type="radio" name="bmrMode" value="cunningham" data-needs-bf> Cunningham formula</label>
+            <label><input type="radio" name="bmrMode" value="average" data-needs-bf> Average (legacy)</label>
             <label><input type="radio" name="bmrMode" value="mul"> Simple Multiplier</label>
             <label><input type="radio" name="bmrMode" value="custom"> Custom</label>
           </div>
           <div class="form-grid slim">
             <label id="simpleBmrGroup" hidden><span>Simple BMR multiplier</span><input id="simpleBmrMultiplier" inputmode="decimal" value="10"></label>
             <label id="customBmrGroup" hidden><span>Custom BMR</span><input id="customBmr" inputmode="decimal" placeholder="1800"></label>
+            <label data-tip="researchAdjustment"><span>Research / measured adjustment (kcal/day)</span><input id="bmrAdjustmentKcal" inputmode="decimal" value="0"></label>
           </div>
+          <p class="small-muted" data-tip="researchAdjustment">Race/ethnicity is not used as a default correction. If you have measured RMR or clinician advice, enter a positive/negative kcal adjustment here.</p>
 
           <h3 data-tip="tdee">Total Daily Energy Expenditure (TDEE)</h3>
           <div class="mode-grid">
@@ -123,17 +132,39 @@
     <section id="tab-macros" class="tab-panel" hidden>
       <div class="layout-two wide-left">
         <div class="card">
-          <h2 data-tip="split">Presets</h2>
+          <h2 data-tip="split">Targets and Presets</h2>
           <div class="form-grid slim">
+            <label data-tip="split"><span>Calorie target mode</span><select id="calorieMode"><option value="percent">Percent of TDEE</option><option value="custom">Custom calories</option></select></label>
+            <label data-tip="macros"><span>Macro entry mode</span><select id="macroEntryMode"><option value="split">Protein + carb/fat split</option><option value="grams">Custom grams for P/C/F</option></select></label>
+          </div>
+          <p id="calorieModeNote" class="small-muted"></p>
+          <div id="customCalorieControls" class="form-grid slim" hidden>
+            <label><span>Custom rest calories</span><input id="customRestCalories" inputmode="decimal" placeholder="1800"></label>
+            <label><span>Custom workout calories</span><input id="customWorkoutCalories" inputmode="decimal" placeholder="2400"></label>
+          </div>
+          <div id="percentCalorieControls" class="form-grid slim">
             <label><span>Rest / Workout Split</span><select id="daySplitPreset"></select></label>
             <button id="applyDaySplit" class="ghost" type="button">Apply split</button>
+          </div>
+          <hr>
+          <p id="macroModeNote" class="small-muted"></p>
+          <div class="form-grid slim">
             <label><span>Protein</span><select id="proteinPreset"><option>1g / lb. Bodyweight</option><option>1.5g / lb. LBM</option><option>3g / kg. Bodyweight</option><option>Custom</option></select></label>
-            <label><span>Carbs / Fat Split</span><select id="macroSplitPreset"></select></label>
-            <button id="applyMacroSplit" class="ghost" type="button">Apply macro split</button>
+            <span></span>
           </div>
           <div id="customProteinControls" class="form-grid slim" hidden>
             <label><span>Custom rest protein (g)</span><input id="customProteinRest" inputmode="decimal" placeholder="160"></label>
             <label><span>Custom workout protein (g)</span><input id="customProteinWorkout" inputmode="decimal" placeholder="180"></label>
+          </div>
+          <div id="customMacroControls" class="form-grid slim" hidden>
+            <label><span>Custom rest carbs (g)</span><input id="customRestCarbs" inputmode="decimal" placeholder="140"></label>
+            <label><span>Custom rest fat (g)</span><input id="customRestFat" inputmode="decimal" placeholder="60"></label>
+            <label><span>Custom workout carbs (g)</span><input id="customWorkoutCarbs" inputmode="decimal" placeholder="250"></label>
+            <label><span>Custom workout fat (g)</span><input id="customWorkoutFat" inputmode="decimal" placeholder="80"></label>
+          </div>
+          <div id="macroSplitControls" class="form-grid slim">
+            <label><span>Carbs / Fat Split</span><select id="macroSplitPreset"></select></label>
+            <button id="applyMacroSplit" class="ghost" type="button">Apply macro split</button>
           </div>
           <div class="form-grid slim schedule-controls">
             <label><span>Days per Cycle</span><input id="daysPerCycle" type="number" min="1" max="30" step="1" value="7"></label>
@@ -213,6 +244,6 @@
     <p>Modern static rebuild. Original Flash metadata: Flex 4 application, Oct 21 2011. This version is informational only.</p>
   </footer>
 
-  <script src="app.js?v=20260627-3"></script>
+  <script src="app.js?v=20260627-4"></script>
 </body>
 </html>

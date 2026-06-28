@@ -46,15 +46,24 @@
     bmrMode: 'msj',
     simpleBmrMultiplier: 10,
     customBmr: 0,
+    bmrAdjustmentKcal: 0,
     tdeeMode: 'calculated',
     simpleTdeeMultiplier: 15,
     customTdee: 0,
+    calorieMode: 'percent',
+    customRestCalories: 0,
+    customWorkoutCalories: 0,
     restTdeePct: -20,
     workoutTdeePct: 20,
     daySplitPreset: 'Standard Recomp (-20/+20)',
+    macroEntryMode: 'split',
     proteinPreset: '1g / lb. Bodyweight',
     customProteinRest: 0,
     customProteinWorkout: 0,
+    customRestCarbs: 0,
+    customRestFat: 0,
+    customWorkoutCarbs: 0,
+    customWorkoutFat: 0,
     macroSplitPreset: '50/50 - 50/50',
     restCarbSplit: 50,
     workoutCarbSplit: 50,
@@ -64,7 +73,9 @@
     goalStartDate: '',
     recalcEvery: 1,
     recalcFatLossPct: 90,
-    maintainChangeRate: false
+    maintainChangeRate: false,
+    theme: 'classic-cream',
+    layout: 'comfortable'
   });
 
   function num(value, fallback = 0) {
@@ -147,10 +158,38 @@
     return 655 + 4.35 * pounds(state) + 4.7 * inches(state) - 4.7 * num(state.age);
   }
 
+  function bmrHBRevised(state) {
+    state = mergeState(state);
+    if (state.gender === 'male') {
+      return 88.362 + 13.397 * kg(state) + 4.799 * cm(state) - 5.677 * num(state.age);
+    }
+    return 447.593 + 9.247 * kg(state) + 3.098 * cm(state) - 4.330 * num(state.age);
+  }
+
+  function bmrHenry(state) {
+    state = mergeState(state);
+    const w = kg(state);
+    const age = num(state.age);
+    if (state.gender === 'male') {
+      if (age < 30) return 15.057 * w + 692.2;
+      if (age < 60) return 11.472 * w + 873.1;
+      return 11.711 * w + 587.7;
+    }
+    if (age < 30) return 14.818 * w + 486.6;
+    if (age < 60) return 8.126 * w + 845.6;
+    return 9.082 * w + 658.5;
+  }
+
   function bmrKMFromLbm(state, lbm) {
     state = mergeState(state);
     const lbmKg = state.unit === 'metric' ? lbm : lbm / 2.2;
     return 370 + 21.6 * lbmKg;
+  }
+
+  function bmrCunninghamFromLbm(state, lbm) {
+    state = mergeState(state);
+    const lbmKg = state.unit === 'metric' ? lbm : lbm / 2.2;
+    return 500 + 22 * lbmKg;
   }
 
   function calculateBasics(input) {
@@ -174,19 +213,26 @@
     const fatPounds = state.unit === 'metric' ? fat * 2.2 : fat;
 
     let bmrMode = state.bmrMode;
-    if (!bodyfatKnown && (bmrMode === 'km' || bmrMode === 'average')) bmrMode = 'msj';
+    if (!bodyfatKnown && (bmrMode === 'km' || bmrMode === 'average' || bmrMode === 'cunningham')) bmrMode = 'msj';
 
     let bmr = 0;
     const msj = hasCore ? bmrMSJ(state) : 0;
     const hb = hasCore ? bmrHB(state) : 0;
+    const hbRevised = hasCore ? bmrHBRevised(state) : 0;
+    const henry = hasCore ? bmrHenry(state) : 0;
     const kmBmr = hasCore && bodyfatKnown ? bmrKMFromLbm(state, lbm) : 0;
+    const cunningham = hasCore && bodyfatKnown ? bmrCunninghamFromLbm(state, lbm) : 0;
     if (hasCore) {
       if (bmrMode === 'hb') bmr = hb;
+      else if (bmrMode === 'hb_revised') bmr = hbRevised;
+      else if (bmrMode === 'henry') bmr = henry;
       else if (bmrMode === 'km') bmr = kmBmr;
+      else if (bmrMode === 'cunningham') bmr = cunningham;
       else if (bmrMode === 'average') bmr = (msj + hb + kmBmr) / 3;
       else if (bmrMode === 'mul') bmr = num(state.simpleBmrMultiplier) * pounds(state);
       else if (bmrMode === 'custom') bmr = num(state.customBmr);
       else bmr = msj;
+      bmr = Math.max(0, bmr + num(state.bmrAdjustmentKcal));
     }
 
     let tdee = 0;
@@ -215,7 +261,11 @@
       bmrMode,
       msj,
       hb,
+      hbRevised,
+      henry,
       km: kmBmr,
+      cunningham,
+      bmrAdjustmentKcal: num(state.bmrAdjustmentKcal),
       tdee,
       bmi,
       bmiCategory: bmiCategory(bmi),
@@ -285,13 +335,33 @@
     return [protein, carbs, fat];
   }
 
+  function calculateDayMacrosFromGrams(calories, proteinGrams, carbGrams, fatGrams) {
+    const total = Math.max(0, num(calories));
+    const rows = [
+      { name: 'Protein', grams: Math.max(0, num(proteinGrams)) },
+      { name: 'Carbs', grams: Math.max(0, num(carbGrams)) },
+      { name: 'Fat', grams: Math.max(0, num(fatGrams)) }
+    ];
+    rows.forEach(row => {
+      row.cals = row.grams * (row.name === 'Fat' ? 9 : 4);
+      row.pct = total ? row.cals / total * 100 : 0;
+    });
+    return rows;
+  }
+
   function calculateMacros(input, basicsOverride) {
     const state = mergeState(input);
     const basics = basicsOverride || calculateBasics(state);
-    const restCalories = basics.valid ? basics.tdee * (100 + num(state.restTdeePct)) / 100 : 0;
-    const workoutCalories = basics.valid ? basics.tdee * (100 + num(state.workoutTdeePct)) / 100 : 0;
-    const rest = calculateDayMacros(restCalories, proteinPresetGrams(state, basics, 'rest'), state.restCarbSplit);
-    const workout = calculateDayMacros(workoutCalories, proteinPresetGrams(state, basics, 'workout'), state.workoutCarbSplit);
+    const percentRestCalories = basics.valid ? basics.tdee * (100 + num(state.restTdeePct)) / 100 : 0;
+    const percentWorkoutCalories = basics.valid ? basics.tdee * (100 + num(state.workoutTdeePct)) / 100 : 0;
+    const restCalories = state.calorieMode === 'custom' && num(state.customRestCalories) > 0 ? num(state.customRestCalories) : percentRestCalories;
+    const workoutCalories = state.calorieMode === 'custom' && num(state.customWorkoutCalories) > 0 ? num(state.customWorkoutCalories) : percentWorkoutCalories;
+    const rest = state.macroEntryMode === 'grams'
+      ? calculateDayMacrosFromGrams(restCalories, state.customProteinRest, state.customRestCarbs, state.customRestFat)
+      : calculateDayMacros(restCalories, proteinPresetGrams(state, basics, 'rest'), state.restCarbSplit);
+    const workout = state.macroEntryMode === 'grams'
+      ? calculateDayMacrosFromGrams(workoutCalories, state.customProteinWorkout, state.customWorkoutCarbs, state.customWorkoutFat)
+      : calculateDayMacros(workoutCalories, proteinPresetGrams(state, basics, 'workout'), state.workoutCarbSplit);
     const days = Math.max(1, Math.round(num(state.daysPerCycle, 7)));
     const workouts = clamp(Math.round(num(state.workoutsPerCycle, 3)), 0, days);
     const cycleTEE = round(basics.tdee * days, 2);
@@ -328,6 +398,7 @@
       bmrMode: basics.bmrMode,
       simpleBmrMultiplier: num(state.simpleBmrMultiplier),
       customBmr: num(state.customBmr),
+      bmrAdjustmentKcal: num(state.bmrAdjustmentKcal),
       tdeeMode: state.tdeeMode,
       simpleTdeeMultiplier: num(state.simpleTdeeMultiplier),
       customTdee: num(state.customTdee)
@@ -467,7 +538,11 @@
     waistInches,
     bmrMSJ,
     bmrHB,
+    bmrHBRevised,
+    bmrHenry,
+    bmrCunninghamFromLbm,
     calculateBasics,
+    calculateDayMacrosFromGrams,
     calculateMacros,
     calculateGoals,
     setDaySplit,
@@ -490,22 +565,45 @@
 
   const tips = {
     activity: '<b>Activity Level</b><br>Sedentary x1.2, Lightly Active x1.375, Moderately Active x1.55, Very Active x1.725, Extra Active x1.9.',
-    bodyfat: '<b>Bodyfat</b><br>Optional. Enables Katch-McArdle BMR, average BMR, fat/LBM and goal composition tracking.',
+    bodyfat: '<b>Bodyfat</b><br>Optional. Enables Katch-McArdle, Cunningham, average BMR, fat/LBM and goal composition tracking.',
     calcBodyfat: '<b>Calculate Bodyfat</b><br>Old SWF fallback formula from waist + bodyweight. It is very rough; measured bodyfat is better.',
-    bmr: '<b>BMR</b><br>Basal Metabolic Rate: daily energy expenditure before normal activity and exercise.',
-    tdee: '<b>TDEE</b><br>Total Daily Energy Expenditure. Calculated mode is BMR × activity factor.',
+    bmr: '<b>BMR formulas</b><br>Legacy formulas are preserved. Newer/reference options include revised Harris-Benedict, Henry/Oxford 2005, and Cunningham when bodyfat/LBM is known.',
+    researchAdjustment: '<b>Research / measured adjustment</b><br>Leave 0 by default. A 2019 study found common equations overestimated measured RMR in one African-American cohort by roughly 144 kcal/day, but that is not a universal race/ethnicity correction. Use this field only for a measured or clinician-advised kcal adjustment.',
+    tdee: '<b>TDEE</b><br>Total Daily Energy Expenditure. Calculated mode is BMR × activity factor. Custom TDEE/calorie targets can override estimates.',
     mincals: '<b>Minimum Recommended Calories</b><br>Original app estimate: TDEE minus 30 calories per pound of fat mass.',
-    split: '<b>Rest / Workout Split</b><br>Percent under/over TDEE for rest and workout days.',
-    macros: '<b>Macro Split</b><br>Protein is fixed first. Carbs/fat split divides the remaining calories.',
-    goals: '<b>Goals</b><br>Projects weight change using 3500 calories per pound, matching the SWF.'
+    split: '<b>Calorie targets</b><br>Use percent over/under TDEE or enter custom rest/workout calorie goals directly.',
+    macros: '<b>Macro Split</b><br>Use protein + carb/fat split, or switch to custom grams for protein/carbs/fat on rest and workout days.',
+    themes: '<b>Theme and layout</b><br>Choose classic light layouts or dark classic modes. Layout affects spacing/width; the calculator math is unchanged.',
+    goals: '<b>Goals</b><br>Projects weight change using 3500 calories per pound, using your current rest/workout calorie targets.'
   };
 
   function init() {
+    loadUiPrefs();
     populateSelects();
     bindInputs();
     setActiveTab('disclaimer');
     writeStateToDom();
     update();
+  }
+
+  function loadUiPrefs() {
+    try {
+      state.theme = localStorage.getItem('ifcalcTheme') || state.theme;
+      state.layout = localStorage.getItem('ifcalcLayout') || state.layout;
+    } catch (err) {
+      // localStorage can be unavailable in private/file contexts; ignore.
+    }
+  }
+
+  function applyUiPrefs() {
+    document.body.dataset.theme = state.theme || 'classic-cream';
+    document.body.dataset.layout = state.layout || 'comfortable';
+    try {
+      localStorage.setItem('ifcalcTheme', document.body.dataset.theme);
+      localStorage.setItem('ifcalcLayout', document.body.dataset.layout);
+    } catch (err) {
+      // Non-critical preference persistence.
+    }
   }
 
   function populateSelects() {
@@ -564,12 +662,21 @@
       bmrMode: bmrRadio ? bmrRadio.value : 'msj',
       simpleBmrMultiplier: core.num($('simpleBmrMultiplier').value, 10),
       customBmr: core.num($('customBmr').value),
+      bmrAdjustmentKcal: core.num($('bmrAdjustmentKcal').value),
       tdeeMode: tdeeRadio ? tdeeRadio.value : 'calculated',
       simpleTdeeMultiplier: core.num($('simpleTdeeMultiplier').value, 15),
       customTdee: core.num($('customTdee').value),
+      calorieMode: $('calorieMode').value,
+      customRestCalories: core.num($('customRestCalories').value),
+      customWorkoutCalories: core.num($('customWorkoutCalories').value),
+      macroEntryMode: $('macroEntryMode').value,
       proteinPreset: $('proteinPreset').value,
       customProteinRest: core.num($('customProteinRest').value),
       customProteinWorkout: core.num($('customProteinWorkout').value),
+      customRestCarbs: core.num($('customRestCarbs').value),
+      customRestFat: core.num($('customRestFat').value),
+      customWorkoutCarbs: core.num($('customWorkoutCarbs').value),
+      customWorkoutFat: core.num($('customWorkoutFat').value),
       restTdeePct: core.num($('restTdeePct').value),
       workoutTdeePct: core.num($('workoutTdeePct').value),
       restCarbSplit: core.num($('restCarbSplit').value),
@@ -580,7 +687,9 @@
       goalStartDate: $('goalStartDate').value,
       recalcEvery: core.num($('recalcEvery').value),
       recalcFatLossPct: core.num($('recalcFatLossPct').value),
-      maintainChangeRate: $('maintainChangeRate').checked
+      maintainChangeRate: $('maintainChangeRate').checked,
+      theme: $('themeSelect').value,
+      layout: $('layoutSelect').value
     });
   }
 
@@ -594,15 +703,20 @@
     check('gender', s.gender);
     check('bmrMode', s.bmrMode);
     check('tdeeMode', s.tdeeMode);
-    const fields = ['height', 'heightIn', 'weight', 'age', 'bodyfat', 'waist', 'simpleBmrMultiplier', 'customBmr', 'simpleTdeeMultiplier', 'customTdee', 'customProteinRest', 'customProteinWorkout', 'restTdeePct', 'workoutTdeePct', 'restCarbSplit', 'workoutCarbSplit', 'daysPerCycle', 'workoutsPerCycle', 'goalAmount', 'recalcEvery', 'recalcFatLossPct'];
+    const fields = ['height', 'heightIn', 'weight', 'age', 'bodyfat', 'waist', 'simpleBmrMultiplier', 'customBmr', 'bmrAdjustmentKcal', 'simpleTdeeMultiplier', 'customTdee', 'customRestCalories', 'customWorkoutCalories', 'customProteinRest', 'customProteinWorkout', 'customRestCarbs', 'customRestFat', 'customWorkoutCarbs', 'customWorkoutFat', 'restTdeePct', 'workoutTdeePct', 'restCarbSplit', 'workoutCarbSplit', 'daysPerCycle', 'workoutsPerCycle', 'goalAmount', 'recalcEvery', 'recalcFatLossPct'];
     fields.forEach(id => { if ($(id)) $(id).value = s[id] ?? ''; });
     $('activityName').value = s.activityName;
+    $('calorieMode').value = s.calorieMode;
+    $('macroEntryMode').value = s.macroEntryMode;
     $('proteinPreset').value = s.proteinPreset;
     $('daySplitPreset').value = s.daySplitPreset;
     $('macroSplitPreset').value = s.macroSplitPreset;
+    $('themeSelect').value = s.theme;
+    $('layoutSelect').value = s.layout;
     $('goalStartDate').value = s.goalStartDate;
     $('autoBodyfat').checked = !!s.autoBodyfat;
     $('maintainChangeRate').checked = !!s.maintainChangeRate;
+    applyUiPrefs();
     updateUnitLabels();
   }
 
@@ -620,6 +734,7 @@
   }
 
   function update() {
+    applyUiPrefs();
     updateUnitLabels();
     toggleConditionalControls();
     const basics = core.calculateBasics(state);
@@ -651,7 +766,7 @@
   function toggleConditionalControls() {
     const bodyfatKnown = core.num(state.bodyfat) > 0 || state.autoBodyfat;
     $$('[data-needs-bf]').forEach(el => { el.disabled = !bodyfatKnown; });
-    if (!bodyfatKnown && (state.bmrMode === 'km' || state.bmrMode === 'average')) {
+    if (!bodyfatKnown && (state.bmrMode === 'km' || state.bmrMode === 'average' || state.bmrMode === 'cunningham')) {
       state.bmrMode = 'msj';
       writeStateToDom();
     }
@@ -659,8 +774,13 @@
     $('customBmrGroup').hidden = state.bmrMode !== 'custom';
     $('simpleTdeeGroup').hidden = state.tdeeMode !== 'mul';
     $('customTdeeGroup').hidden = state.tdeeMode !== 'custom';
-    const customProtein = state.proteinPreset === 'Custom';
+    $('customCalorieControls').hidden = state.calorieMode !== 'custom';
+    $('percentCalorieControls').classList.toggle('muted-control', state.calorieMode === 'custom');
+    const customGrams = state.macroEntryMode === 'grams';
+    const customProtein = state.proteinPreset === 'Custom' || customGrams;
     $('customProteinControls').hidden = !customProtein;
+    $('customMacroControls').hidden = !customGrams;
+    $('macroSplitControls').classList.toggle('muted-control', customGrams);
   }
 
   function renderHeader(basics, macros) {
@@ -692,10 +812,22 @@
   }
 
   function modeName(mode) {
-    return ({ msj: 'Mifflin-St Jeor', hb: 'Harris-Benedict', km: 'Katch-McArdle', average: 'Average', mul: 'Simple multiplier', custom: 'Custom' })[mode] || mode;
+    return ({
+      msj: 'Mifflin-St Jeor',
+      hb: 'Harris-Benedict (original)',
+      hb_revised: 'Revised Harris-Benedict',
+      henry: 'Henry/Oxford 2005',
+      km: 'Katch-McArdle',
+      cunningham: 'Cunningham',
+      average: 'Average (legacy)',
+      mul: 'Simple multiplier',
+      custom: 'Custom'
+    })[mode] || mode;
   }
 
   function renderMacros(m) {
+    $('calorieModeNote').textContent = state.calorieMode === 'custom' ? 'Using custom rest/workout calorie goals.' : 'Using percent of TDEE for rest/workout days.';
+    $('macroModeNote').textContent = state.macroEntryMode === 'grams' ? 'Using custom protein/carbs/fat grams.' : 'Using protein preset plus carb/fat split.';
     $('restTdeePctOut').textContent = `${m.restCalories >= 0 ? core.fmt(state.restTdeePct, 0) : '0'}%`;
     $('workoutTdeePctOut').textContent = `${core.fmt(state.workoutTdeePct, 0)}%`;
     $('restCarbSplitOut').textContent = `${core.fmt(state.restCarbSplit, 0)}/${core.fmt(100 - state.restCarbSplit, 0)}`;
@@ -718,7 +850,7 @@
   }
 
   function renderMacroBars(id, rows) {
-    const colors = { Protein: '#bd93f9', Carbs: '#8be9fd', Fat: '#ffb86c' };
+    const colors = { Protein: '#4a6fa5', Carbs: '#3f8f7a', Fat: '#b9782f' };
     $(id).innerHTML = rows.map(r => `<div class="bar-row"><span>${r.name}</span><div class="bar"><i style="width:${clamp(r.pct, 0, 100)}%;background:${colors[r.name]}"></i></div><b>${core.fmt(r.pct, 1)}%</b></div>`).join('');
   }
 
