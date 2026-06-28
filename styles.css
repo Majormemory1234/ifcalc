@@ -121,9 +121,7 @@ h1 {
   border: 1px solid var(--line-strong);
   padding: 8px;
   border-radius: var(--radius);
-  position: sticky;
-  top: 10px;
-  z-index: 10;
+  position: static;
   box-shadow: 0 6px 18px rgba(55,45,31,.10);
 }
 .tabs button, .stepbar button, .primary, .ghost {
