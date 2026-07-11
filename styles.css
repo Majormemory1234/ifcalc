@@ -409,6 +409,9 @@ body[data-layout="wide"] .layout-two { grid-template-columns: minmax(0, 1.55fr) 
 body[data-layout="wide"] .layout-two.wide-left { grid-template-columns: minmax(0, 1.35fr) minmax(320px, .8fr); }
 
 .footer { padding: 0 0 42px; color: var(--muted); text-align: center; }
+.footer .account-credit { margin-top: 8px; }
+.footer .account-credit a { color: var(--blue); text-decoration: none; font-weight: 700; }
+.footer .account-credit a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 920px) {
   .hero, .layout-two, .layout-two.wide-left, .macro-days { grid-template-columns: 1fr; }
